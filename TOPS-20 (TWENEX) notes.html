@@ -1,0 +1,261 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<!-- saved from url=(0043)https://www.ldx.ca/notes/tops-20-notes.html -->
+<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+	
+	<title>TOPS-20 (TWENEX) notes</title>
+	<style type="text/css">
+		tt.input { font-weight: bold; color: #0000ff; }
+		tt.invisible { color: #ff0000; }
+		p.address { font-style: italic; font-size: 0.9em; }
+	</style>
+
+</head>
+
+<body>
+	<h1>TOPS-20 (TWENEX) notes</h1>
+	<div><blockquote><div><i>See also: <a href="http://wiki.twenex.org/">TOPS-20 User Wiki</a>.</i></div></blockquote></div>
+
+	<h2>Getting started</h2>
+	<div>(mostly a reorganization of <tt>panda-dist.tgz/panda-dist/README</tt>)
+	<p>While there are several ways to get a working TOPS-20 system, by far the easiest is to use the <a href="http://panda.trailing-edge.com/">Panda distribution</a>. Once you’ve got that, there are a few steps to perform before your first “real” boot.</p>
+	</div>
+	
+	<h3>Editing <tt>klt20.ini</tt></h3>
+	<div><p>The only required change here is likely the IP address used for the <tt>ni0</tt> device. That is supposed to be a <em>different</em> IP address than your host system.</p>
+	<p>The <em>switch register</em> line (<tt>set sw=254200,,147</tt>) in the stock <tt>klt20.ini</tt> is a source of confusion. A search discovered <a href="https://groups.google.com/forum/#!msg/alt.sys.pdp10/iaHraxm5ETM/-kogvJZXtZYJ">this post to <tt>alt.sys.pdp10</tt></a> which mentions that the code <tt>254200,,0</tt> is the <tt>HALT</tt> instruction (<tt>&lt;JRST 4,&gt;</tt>). And <tt>147</tt> is the normal start address for TOPS-20. I’m still not sure what this switch register does, or whether it’s useful, however. It could be someone just being cheeky…</p>
+	</div>
+
+	<h3>Booting standalone</h3>
+	<div><p>First, execute the <tt>klt20</tt> script to launch the emulator:</p>
+	<blockquote><pre>$ <tt class="input">cd panda-dist</tt>
+$ <tt class="input">./klt20</tt>
+KLH10 V2.0H (MyKL) built Jun 15 2006 11:26:09
+    Copyright © 2002 Kenneth L. Harrenstien -- All Rights Reserved.
+...
+KLH10# 
+KLH10# ; Ready to GO
+KLH10# [EOF on klt20.ini]
+KLH10# </pre></blockquote>
+	<p>This puts one into the emulator shell. Since there’s no need to define additional devices, etc, just enter <tt>GO</tt> to start the boot process:</p>
+	<blockquote><pre>KLH10# <tt class="input">go</tt>
+Starting KN10 at loc 040000...
+
+BOOT V11.0(315)
+
+BOOT&gt;</pre></blockquote>
+	<p>Just booting from here would start the system normally. But, as this is the first boot, start the system standalone so that some configuration changes can be made. Note that the <tt>$</tt> symbol is actually entered using the <tt>Esc</tt> key.</p>
+	<blockquote><pre>BOOT&gt;<tt class="input">/e</tt>
+
+[BOOT: Loading] [OK]
+EDDT
+<tt class="input">dbugsw/</tt>   T1   <tt class="input">2</tt>
+<tt class="input">147$g</tt>
+
+
+[TOPS20 mounted]
+Panda Distribution, PANDA TOPS-20 Monitor 7.1(21733)-4 Internet: Loading host names
+Date and time is: Monday, 10-February-2014 11:57AM
+Why reload? 10-Feb-2014 11:57:32 ***BUGINF NOHSTN*** Failed to find host name file SYSTEM:HOSTS.TXT  Job: 0, User: OPERATOR
+<tt class="input">sa</tt>
+
+[System is stand-alone]
+ DDMP: Started
+
+SYSJOB 7A(88)-4 started at 10-Feb-2014 1158
+SYSJOB command file not found.</pre></blockquote>
+	<em>How does this work?</em>
+	<div>(<a href="http://bitsavers.informatik.uni-stuttgart.de/pdf/dec/pdp10/TOPS20/V7/JSYS_REFERENCE.MEM.txt">TOPS-20 Monitor Calls Reference Manual</a>, §2.3.2, p.&nbsp;2-27; <a href="http://bb.sdf1.org/doc/tops-20/OP_GUIDE.txt">TOPS-20 Operator’s Guide</a>, §4.4, pp.&nbsp;4-23–24)</div>
+	<ol>
+		<li>The <tt>/e</tt> command to <tt>BOOT</tt> launches <tt>EDDT</tt>.</li>
+		<li>In <tt>EDDT</tt>, <tt>dbugsw/</tt> sets the <tt>DBUGSW</tt> system table; possible values are <table>
+			<tbody><tr><td><tt>0</tt></td><td>normal</td></tr>
+			<tr><td><tt>1</tt></td><td>debugging</td></tr>
+			<tr><td><tt>2</tt></td><td>standalone</td></tr>
+			<tr><td><tt>3</tt></td><td>standalone fast startup</td></tr></tbody></table>The default value for the <i>Panda distribution</i> is <tt>1</tt>; if the system crashes, it’s stopped in <tt>EDDT</tt>, rather than returning to the <tt>KLH10</tt> emulator. (This causes the <tt>SYSTAT</tt> message <tt>System is remedial</tt>.)</li>
+		<li><tt>147</tt> is the normal start address for TOPS-20; <tt>$g</tt> (entered as <tt>Esc-g</tt>) tells <tt>EDDT</tt> to start execution at that address.</li>
+		<li><tt>SA</tt> (“stand-alone”) is the <em>reload reason</em>; available reasons are:<table>
+			<tbody><tr><td><tt>OP</tt></td><td>OPR</td><td><tt>PM</tt></td><td>Prevent Maint.</td></tr>
+			<tr><td><tt>PA</tt></td><td>Parity</td><td><tt>CM</tt></td><td>Corrective Maint.</td></tr>
+			<tr><td><tt>PO</tt></td><td>Power</td><td><tt>SA</tt></td><td>Stand-Alone</td></tr>
+			<tr><td><tt>ST</tt></td><td>Static</td><td><tt>NE</tt></td><td>New</td></tr>
+			<tr><td><tt>HAR</tt></td><td>Hardware</td><td><tt>SCH</tt></td><td>Scheduled</td></tr>
+			<tr><td><tt>HA</tt></td><td>Halt</td><td><tt>OT</tt></td><td>Other</td></tr>
+			<tr><td><tt>HU</tt></td><td>Hung</td><td><tt>?</tt></td><td>(Help)</td></tr>
+		</tbody></table>
+		If you don’t enter one within 60 seconds, the system will continue to boot, using the <tt>OTHER</tt> reason.</li>
+	</ol>
+	</div>
+
+	<h3>Logging in</h3>
+	<div><p>Once the system is up, hit <tt>^C</tt> at the operator’s console to get a prompt, then login as <tt>OPERATOR</tt>:</p>
+	<blockquote><pre><tt class="invisible">^C</tt>
+...
+@<tt class="input">login operator</tt> <tt class="invisible">dec-20</tt>
+@</pre></blockquote>
+	<p>That was easy. Probably too easy, in fact…</p>
+	</div>
+
+	<h3>Changing the <tt>OPERATOR</tt> password</h3>
+	<div><em>(With apologies to RMS…)</em><br>(<a href="http://bb.sdf1.org/doc/tops-20/COMMANDS.MEM.txt">TOPS-20 Commands Reference Manual</a>, §2.71, p.&nbsp;2-346)
+	<p>For what are hopefully obvious reasons, if your system is accessible by anyone other than you, changing this password is quite important:</p>
+	<blockquote><pre>@<tt class="input">set dir pass &lt;operator&gt;</tt>
+Old password: <tt class="invisible">dec-20</tt>
+New password: <tt class="invisible">hunter2</tt>
+Retype new password: <tt class="invisible">hunter2</tt>
+@</pre></blockquote>
+	<p>According to the manual, the password can consist of up to 39 alphanumeric characters, including hyphens. (And to think there are still systems in 2014 restricting passwords to a mere 8 characters!)</p>
+	</div>
+
+	<h3>Configuring the system</h3>
+	<div>
+	<p>The <em>Panda Distribution</em> <tt>README</tt> has this to say about initial configuration:</p>
+	<blockquote><p>
+		You’ll need to edit the following files.  EMACS is installed on this system,
+		along with TECO and EDIT.  [More on these editors later.]</p><table>
+		<tbody><tr><td><tt>SYSTEM:7-1-CONFIG.CMD</tt></td><td>to set your timezone</td></tr>
+		<tr><td><tt>SYSTEM:HOSTS.TXT</tt></td><td>to define your local host name and network</td></tr>
+		<tr><td><tt>SYSTEM:INTERNET.ADDRESS</tt></td><td>to define (again!) your IP address – must be the same as in <tt>klt20.ini</tt>. Also define your netmask here as <tt style="white-space: nowrap">LOGICAL-HOST-MASK</tt></td></tr>
+		<tr><td><tt>SYSTEM:INTERNET.GATEWAYS</tt></td><td>to define your IP gateway</td></tr>
+		<tr><td><tt style="text-decoration: line-through">SYSTEM:INTERNET.NAMESERVERS</tt></td><td>Don’t bother with <tt>SYSTEM:INTERNET.NAMESERVERS</tt>.  That is the configuration file for DEC’s resolver; although it’s simpler it has some interoperability problems with <tt>MMAILR</tt> which haven’t been resolved yet.</td></tr>
+		<tr><td><tt>SYSTEM:MONNAM.TXT</tt></td><td>to define your system name</td></tr>
+		<tr><td><tt>DOMAIN:RESOLV.CONFIG</tt></td><td>to define your DNS servers, your default domain (replacing <tt>MYDOMAIN.COM</tt>) and any users in addition to <tt>OPERATOR</tt> who can send control messages to the resolver.</td></tr>
+		</tbody></table></blockquote>
+	<p>To actually edit any of those, you'll probably need to <tt>ENABLE</tt> first, eg:</p>
+	<blockquote><pre>@<tt class="input">ena</tt>
+$</pre></blockquote>
+	<p>The dollar-sign (<tt>$</tt>) prompt indicates that your privileges are enabled.</p>
+	</div>
+
+	<h3>Creating a user account</h3>
+	<div>(<a href="http://bb.sdf1.org/doc/tops-20/OP_GUIDE.txt">TOPS-20 Operator’s Guide</a>, §8.5.1, pp.&nbsp;8-9–11; <a href="http://bb.sdf1.org/doc/tops-20/OPRCOM.MEM.txt">TOPS-20 Operator’s Command Language Reference Manual</a>, §5.2, pp.&nbsp;5-3–7; <a href="http://bb.sdf1.org/doc/tops-20/COMMANDS.MEM.txt">TOPS-20 Commands Reference Manual</a>, §2.10, pp. 2-26–42)
+	<p>For day-to-day tasks, it’s best to use a login other than <tt>OPERATOR</tt>. Create an account with the <tt>BUILD</tt> or <tt>^ECREATE</tt> commands, eg:</p>
+	<blockquote><pre>@<tt class="input">ena</tt>
+$<tt class="input">^Ecreate &lt;orfeo&gt;</tt> <tt class="invisible">euridice</tt>
+[New]
+$$<tt class="input">wheel</tt>
+$$<tt class="invisible">^M</tt>
+$<tt class="input">dis</tt>
+@</pre></blockquote>
+	<p>There’s no difference between the two commands in this instance, as an <tt>ENABLE</tt>’d <tt>BUILD</tt> command is the same as <tt>^ECREATE</tt>.</p>
+	</div>
+
+	<h3>Restarting the system</h3>
+	<div><p>At this point, a shutdown and startup of the system will complete the installation. (See the instructions below for that procedure.)</p>
+	</div>
+
+	<h2>Normal system operation</h2>
+	<h3>System startup</h3>
+	<div>(<a href="http://bb.sdf1.org/doc/tops-20/OP_GUIDE.txt">TOPS-20 Operator’s Guide</a>, §§4.2–4, pp.&nbsp;4-3–26)
+	<p>This is a simpler version of the standalone startup procedure described above:</p>
+	<blockquote><pre>$ <tt class="input">./klt20</tt>
+KLH10 V2.0H (MyKL) built Jun 15 2006 11:26:09
+    Copyright © 2002 Kenneth L. Harrenstien -- All Rights Reserved.
+This program comes "AS IS" with ABSOLUTELY NO WARRANTY.
+KLH10# 
+KLH10# ; Ready to GO
+KLH10# [EOF on klt20.ini]
+KLH10# <tt class="input">go</tt>
+Starting KN10 at loc 040000...
+
+BOOT V11.0(315)
+
+BOOT&gt;<tt class="invisible">^M</tt>
+
+[BOOT: Loading] [OK]
+
+
+[TOPS20 mounted]
+Panda Distribution, PANDA TOPS-20 Monitor 7.1(21733)-4 Internet: Loading host names [OK]
+
+System restarting, wait...
+Date and time is: Monday, 10-February-2014 11:07PM
+Why reload? <tt class="input">pm</tt>
+Run CHECKD? <tt class="input">n</tt>
+ DDMP: Started
+
+SYSJOB 7A(88)-4 started at 10-Feb-2014 2308
+...
+23:08:20 From operator terminal 13 on node TOPS20::
+        =&gt;System in operation
+...</pre></blockquote>
+	<p>If, for some reason, you think your disks might be in an inconsistent state, answer <tt>Y</tt> to the <tt>Run CHECKD?</tt> question.</p>
+	</div>
+
+	<h3>System shutdown</h3>
+	<div>(<a href="http://bb.sdf1.org/doc/tops-20/OP_GUIDE.txt">TOPS-20 Operator’s Guide</a>, §8.12, pp.&nbsp;8-55–57; <a href="http://bb.sdf1.org/doc/tops-20/OPRCOM.MEM.txt">TOPS-20 Operator’s Command Language Reference Manual</a>, §5.2, pp.&nbsp;5-2–7)
+	<p>Use the <tt>^ECEASE</tt> privileged command to shut down TOPS-20, then the <tt>SHUTDOWN</tt> and <tt>QUIT</tt> emulator commands to halt the CPU and exit the emulator, respectively. Your system may output more or less, depending on what’s running, but the procedure will be roughly the same, eg:</p>
+	<blockquote><pre><tt class="invisible">^C</tt>
+@<tt class="input">log operator</tt> <tt class="invisible">hunter2</tt>
+@<tt class="input">ena</tt>
+$<tt class="input">^Ecease now</tt>
+ TOPS20 Will be shut down IMMEDIATELY 
+[Confirm]<tt class="invisible">^M</tt>
+
+[Timesharing is over]
+$
+        OPERATOR - Wait for the message "Shutdown complete" before
+        entering commands to PARSER.
+10-Feb-2014 22:05:21 HSYS: Shutdown complete
+<tt class="invisible">^\</tt>[HALTED: FE interrupt]
+KLH10&gt; <tt class="input">shut</tt>
+Continuing KN10 at loc 01142476...
+**HALTED**
+$11B&gt;&gt;SWHLT4#/   XCT CHKADR   BUGCHK/   0   <tt class="invisible">^\</tt>[HALTED: FE interrupt]
+KLH10&gt; <tt class="input">quit</tt>
+Are you sure you want to quit? [Confirm]<tt class="invisible">^M</tt>
+Shutting down...Bye!
+$ </pre></blockquote>
+	<p>Note that Control-Backslash (<tt>^\</tt>) is used to break into the emulator shell (twice, in this case, because of the <tt>DBUGSW</tt> setting).</p>
+	<p>This could also be done via <tt>OPR</tt>, eg:</p>
+	<blockquote><pre><tt class="invisible">^C</tt>
+@<tt class="input">attach operator 1</tt>
+ [Job 1, TTY13, Running OPR, confirm]<tt class="invisible">^M</tt>
+Password: <tt class="invisible">hunter2</tt>
+<tt class="invisible">^M</tt>
+OPR&gt;<tt class="input">push</tt>
+
+ PANDA TOPS-20 Command processor 7.1(4453)-4
+@<tt class="input">ena</tt>
+$<tt class="input">^Ecease now</tt>
+...</pre></blockquote>
+
+	</div>
+
+	<h2>Editing files</h2>
+	<div><blockquote><i>See the <a href="http://wiki.twenex.org/">TOPS-20 User Wiki</a> for additional information on editors.</i></blockquote>
+	<p>Your default editor is set by the <em>logical name</em> <tt>EDITOR</tt>. To see its definition, use the <tt>INFORMATION LOGICAL-NAMES</tt> command, eg:</p>
+	<blockquote><pre>@<tt class="input">info log editor</tt>
+Job-wide:
+
+editor: =&gt; SYS:EDT.EXE
+
+System-wide:
+
+editor: =&gt; SYS:EMACS.EXE
+@</pre></blockquote>
+	<p>You can define your own entry via <tt>LOGIN.CMD</tt>, eg:</p>
+	<blockquote><tt>DEFINE EDITOR: SYS:EDT.EXE</tt></blockquote>
+	</div>
+
+	<h3>EDT-20</h3>
+
+	<h3>EDIT</h3>
+
+	<h3>EMACS</h3>
+
+	<h3>TECO, TV, etc.</h3>
+
+	<h2>Programming</h2>
+
+	<h2>Batch operations</h2>
+
+   <div>
+		<hr>
+		<p class="address">Feel free to <a href="https://www.ldx.ca/contact.html">contact me</a> with any questions, comments, or feedback.</p>
+	</div>
+
+
+
+
+
+</body></html>
